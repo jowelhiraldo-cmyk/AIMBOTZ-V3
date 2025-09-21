@@ -1,0 +1,325 @@
+-- LocalScript en StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local LocalPlayer = Players.LocalPlayer
+
+-- Estado
+local aimbotActive = false
+local aimbotRange = 200
+local currentTarget = nil
+local noStunEnabled = false
+local speedEnabled = false
+local espEnabled = false
+local bountyActive = false
+local stopBounty = false
+
+-- GUI Principal
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "AIMBOTZ_GUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Menú Principal
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 0, 0, 0)
+frame.Position = UDim2.new(0.5, -150, 0.5, -150)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.Visible = true
+frame.Parent = screenGui
+
+-- Esquinas multicolor
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0.2, 0)
+uiCorner.Parent = frame
+
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 4
+stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+stroke.Parent = frame
+
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new{
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(0, 255, 0)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 0, 255)),
+	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(255, 255, 0)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 0))
+}
+gradient.Rotation = 0
+gradient.Parent = stroke
+
+-- Animación arcoiris
+task.spawn(function()
+	while true do
+		for i = 0, 360, 2 do
+			gradient.Rotation = i
+			task.wait(0.03)
+		end
+	end
+end)
+
+-- Animación inicial
+TweenService:Create(frame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+	Size = UDim2.new(0, 300, 0, 300)
+}):Play()
+
+-- Título
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0.2, 0)
+title.BackgroundTransparency = 1
+title.Text = "🤖 AIMBOTZ"
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 28
+title.TextColor3 = Color3.fromRGB(0, 255, 0)
+title.Parent = frame
+
+-- Función para crear botones
+local function createButton(text, order)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0.8, 0, 0.12, 0)
+	btn.Position = UDim2.new(0.1, 0, 0.2 + (order * 0.15), 0)
+	btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+	btn.Text = text
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 20
+	btn.AutoButtonColor = true
+	btn.Parent = frame
+	btn.BorderSizePixel = 0
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = btn
+
+	return btn
+end
+
+-- Crear botones
+local aimbotBtn = createButton("Activar Aimbot 🎯", 0)
+local noStunBtn = createButton("Activar No Stun 🛡️", 1)
+local speedBtn = createButton("Activar Speed ⚡", 2)
+local bountyBtn = createButton("Bounty Hunting BETA 👀", 3)
+local espBtn = createButton("Activar ESP 👀", 4)
+
+-- Botón "Dejar de cazar"
+local stopBountyBtn = Instance.new("TextButton")
+stopBountyBtn.Size = UDim2.new(0, 150, 0, 40)
+stopBountyBtn.Position = UDim2.new(1, -160, 0, 10)
+stopBountyBtn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+stopBountyBtn.Text = "Dejar de cazar ❌"
+stopBountyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+stopBountyBtn.Font = Enum.Font.GothamBold
+stopBountyBtn.TextSize = 18
+stopBountyBtn.Visible = false
+stopBountyBtn.Parent = screenGui
+
+local stopCorner = Instance.new("UICorner")
+stopCorner.CornerRadius = UDim.new(0.5, 0)
+stopCorner.Parent = stopBountyBtn
+
+-- Botón flotante para mostrar/ocultar menú
+local toggleMenuBtn = Instance.new("TextButton")
+toggleMenuBtn.Size = UDim2.new(0, 40, 0, 40)
+toggleMenuBtn.Position = UDim2.new(0, 20, 0, 20)
+toggleMenuBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+toggleMenuBtn.Text = "≡"
+toggleMenuBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleMenuBtn.Font = Enum.Font.GothamBlack
+toggleMenuBtn.TextSize = 20
+toggleMenuBtn.Parent = screenGui
+toggleMenuBtn.Active = true
+toggleMenuBtn.Draggable = true
+
+local toggleMenuCorner = Instance.new("UICorner")
+toggleMenuCorner.CornerRadius = UDim.new(1, 0)
+toggleMenuCorner.Parent = toggleMenuBtn
+
+toggleMenuBtn.MouseButton1Click:Connect(function()
+	frame.Visible = not frame.Visible
+end)
+
+-- Insignia (se elimina en 10s)
+local badgeText = Instance.new("TextLabel")
+badgeText.Size = UDim2.new(0, 200, 0, 25)
+badgeText.Position = UDim2.new(1, -210, 1, -35)
+badgeText.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+badgeText.BorderSizePixel = 0
+badgeText.Text = "hecho por: FRUTA_SALADA💸"
+badgeText.Font = Enum.Font.Gotham
+badgeText.TextSize = 14
+badgeText.TextColor3 = Color3.fromRGB(255, 255, 255)
+badgeText.Parent = screenGui
+
+local badgeCorner = Instance.new("UICorner")
+badgeCorner.CornerRadius = UDim.new(0.5, 0)
+badgeCorner.Parent = badgeText
+
+task.delay(10, function()
+	if badgeText then badgeText:Destroy() end
+end)
+
+------------------------------------------------
+-- FUNCIONES DE OPCIONES
+------------------------------------------------
+
+-- Aimbot
+local function getClosestPlayerInRange()
+	local shortestDistance = aimbotRange
+	local closestPlayer = nil
+	local myChar = LocalPlayer.Character
+	if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return nil end
+
+	local myPos = myChar.HumanoidRootPart.Position
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+			local targetPos = player.Character.HumanoidRootPart.Position
+			local distance = (targetPos - myPos).Magnitude
+			if distance <= shortestDistance then
+				shortestDistance = distance
+				closestPlayer = player
+			end
+		end
+	end
+	return closestPlayer
+end
+
+RunService.RenderStepped:Connect(function()
+	if aimbotActive then
+		local myChar = LocalPlayer.Character
+		if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
+		local myPos = myChar.HumanoidRootPart.Position
+
+		if currentTarget then
+			local targetHRP = currentTarget.Character and currentTarget.Character:FindFirstChild("HumanoidRootPart")
+			if not targetHRP or (targetHRP.Position - myPos).Magnitude > aimbotRange then
+				currentTarget = nil
+			end
+		end
+
+		if not currentTarget then
+			currentTarget = getClosestPlayerInRange()
+		end
+
+		if currentTarget and currentTarget.Character and currentTarget.Character:FindFirstChild("UpperTorso") then
+			local camera = workspace.CurrentCamera
+			camera.CFrame = CFrame.new(camera.CFrame.Position, currentTarget.Character.UpperTorso.Position)
+		end
+	end
+end)
+
+-- ESP con vida (fuente arcade)
+local function toggleESP()
+	if espEnabled then
+		for _, player in ipairs(Players:GetPlayers()) do
+			if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") and not player.Character.Head:FindFirstChild("ESPTag") then
+				local billboard = Instance.new("BillboardGui", player.Character.Head)
+				billboard.Name = "ESPTag"
+				billboard.Size = UDim2.new(0, 120, 0, 30)
+				billboard.Adornee = player.Character.Head
+				billboard.AlwaysOnTop = true
+
+				local text = Instance.new("TextLabel", billboard)
+				text.Size = UDim2.new(1, 0, 1, 0)
+				text.BackgroundTransparency = 1
+				text.TextColor3 = Color3.fromRGB(0, 255, 0)
+				text.Font = Enum.Font.Arcade
+				text.TextStrokeTransparency = 0.2
+				text.TextStrokeColor3 = Color3.fromRGB(0, 100, 0)
+				text.TextSize = 16
+
+				RunService.RenderStepped:Connect(function()
+					if player.Character and player.Character:FindFirstChild("Humanoid") then
+						text.Text = player.Name .. " | ❤️ " .. math.floor(player.Character.Humanoid.Health)
+					end
+				end)
+			end
+		end
+	else
+		for _, player in ipairs(Players:GetPlayers()) do
+			if player.Character and player.Character:FindFirstChild("Head") and player.Character.Head:FindFirstChild("ESPTag") then
+				player.Character.Head.ESPTag:Destroy()
+			end
+		end
+	end
+end
+
+------------------------------------------------
+-- EVENTOS DE BOTONES
+------------------------------------------------
+
+aimbotBtn.MouseButton1Click:Connect(function()
+	aimbotActive = not aimbotActive
+	aimbotBtn.Text = aimbotActive and "Desactivar Aimbot 🎯" or "Activar Aimbot 🎯"
+end)
+
+noStunBtn.MouseButton1Click:Connect(function()
+	noStunEnabled = not noStunEnabled
+	noStunBtn.Text = noStunEnabled and "Desactivar No Stun 🛡️" or "Activar No Stun 🛡️"
+	noStunBtn.BackgroundColor3 = noStunEnabled and Color3.fromRGB(200, 0, 0) or Color3.fromRGB(50, 50, 50)
+end)
+
+speedBtn.MouseButton1Click:Connect(function()
+	local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		speedEnabled = not speedEnabled
+		humanoid.WalkSpeed = speedEnabled and 230 or 16
+		speedBtn.Text = speedEnabled and "Desactivar Speed ⚡" or "Activar Speed ⚡"
+	end
+end)
+
+espBtn.MouseButton1Click:Connect(function()
+	espEnabled = not espEnabled
+	espBtn.Text = espEnabled and "Desactivar ESP 👀" or "Activar ESP 👀"
+	toggleESP()
+end)
+
+bountyBtn.MouseButton1Click:Connect(function()
+	if bountyActive then return end
+	bountyActive = true
+	stopBounty = false
+	bountyBtn.Text = "Cazando... 👀"
+	stopBountyBtn.Visible = true
+
+	spawn(function()
+		while bountyActive and not stopBounty do
+			for _, player in ipairs(Players:GetPlayers()) do
+				if stopBounty then break end
+				if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+					local myChar = LocalPlayer.Character
+					if myChar and myChar:FindFirstChild("HumanoidRootPart") then
+						local humanoid = myChar:FindFirstChildOfClass("Humanoid")
+						if humanoid then humanoid.WalkSpeed = 240 end
+						myChar.HumanoidRootPart.CFrame = player.Character.HumanoidRootPart.CFrame + Vector3.new(0, 5, 0)
+						wait(2)
+					end
+				end
+			end
+			wait(1)
+		end
+		bountyActive = false
+		stopBountyBtn.Visible = false
+		bountyBtn.Text = "Bounty Hunting BETA 👀"
+		local myChar = LocalPlayer.Character
+		if myChar and myChar:FindFirstChildOfClass("Humanoid") then
+			myChar:FindFirstChildOfClass("Humanoid").WalkSpeed = 16
+		end
+	end)
+end)
+
+stopBountyBtn.MouseButton1Click:Connect(function()
+	stopBounty = true
+	bountyActive = false
+	stopBountyBtn.Visible = false
+	bountyBtn.Text = "Bounty Hunting BETA 👀"
+	local myChar = LocalPlayer.Character
+	if myChar and myChar:FindFirstChildOfClass("Humanoid") then
+		myChar:FindFirstChildOfClass("Humanoid").WalkSpeed = 16
+	end
+end)
